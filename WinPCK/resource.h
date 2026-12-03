@@ -131,6 +131,7 @@
 #define IDC_CHECK_GFX2                  1045
 #define IDC_CHECK_ECM                   1045
 #define IDC_RICHEDIT21                  1045
+#define IDC_EDIT_PCK_PATH                1046
 #define ID_MENU_COMPRESS_OPT            40000
 #define ID_MENU_OPEN                    40001
 #define ID_MENU_CLOSE                   40002

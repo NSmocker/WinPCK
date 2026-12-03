@@ -226,7 +226,10 @@ BOOL TInstDlg::EvCommand(WORD wNotifyCode, WORD wID, LPARAM hwndCtl)
 		m_logdlg.Show();
 		break;
 	case ID_LISTVIEW_ENTER:
-		ListViewEnter();
+		if (GetFocus() == GetDlgItem(IDC_EDIT_PCK_PATH))
+			NavigateToPath();
+		else
+			ListViewEnter();
 		break;
 	//case ID_LISTVIEW_BACK:
 	//	DbClickListView(0);
@@ -297,17 +300,19 @@ BOOL TInstDlg::EvSize(UINT fwSizeType, WORD nWidth, WORD nHeight)
 	HWND	hList = GetDlgItem(IDC_LIST);
 	HWND	hPrgs = GetDlgItem(IDC_PROGRESS);
 	HWND	hToolbar = GetDlgItem(IDC_TOOLBAR);
+	HWND	hPath = GetDlgItem(IDC_EDIT_PCK_PATH);
 
 	RECT rectToolbar;
 
 	GetClientRect(hToolbar, &rectToolbar);
 
 	::SetWindowPos(hToolbar, NULL, 0, 0, nWidth, rectToolbar.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOREDRAW);
+	::SetWindowPos(hPath, NULL, 4, rectToolbar.bottom + 3, nWidth - 8, 18, SWP_NOZORDER);
 	::SetWindowPos(GetDlgItem(IDC_STATUS), NULL, 0, nHeight - 22, nWidth, 22, SWP_NOZORDER);
 
 	::SetWindowPos(hPrgs, NULL, 0, nHeight - 36, nWidth, 13, SWP_NOZORDER);
 
-	::SetWindowPos(hList, NULL, 0, rectToolbar.bottom + 6, nWidth, nHeight - (36 + rectToolbar.bottom + 6), SWP_NOZORDER);
+	::SetWindowPos(hList, NULL, 0, rectToolbar.bottom + 24, nWidth, nHeight - (36 + rectToolbar.bottom + 24), SWP_NOZORDER);
 	ListView_SetColumnWidth(hList, 0, nWidth - 257);
 
 	return TRUE;

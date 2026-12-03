@@ -66,6 +66,8 @@ void TInstDlg::initParams()
 #endif
 
 	m_isListviewRenaming = FALSE;
+	::EnableWindow(GetDlgItem(IDC_EDIT_PCK_PATH), FALSE);
+	SendDlgItemMessage(IDC_EDIT_PCK_PATH, EM_LIMITTEXT, MAX_PATH - 1, 0);
 
 	//cursor loading
 	m_isSearchWindow = FALSE;

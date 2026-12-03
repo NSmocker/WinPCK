@@ -17,3 +17,5 @@ ChangeLog WinPCK v1.33.0.3:
 - English translation
 - Updated to C++20
 - Updated for Visual Studio 2022
+
+When `D:\CyberPW\patcher\pckdll_x64.dll` is available, x64 builds use it as the PCK backend. Override the `CyberPWPckDllPath` MSBuild property to use another compatible x64 DLL.

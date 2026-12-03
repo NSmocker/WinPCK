@@ -48,6 +48,7 @@ BOOL TInstDlg::OpenPckFile(const wchar_t *lpszFileToOpen, BOOL isReOpen)
 
 		//Convert file name format 
 		if(WINPCK_OK == pck_open(m_Filename)) {
+			::EnableWindow(GetDlgItem(IDC_EDIT_PCK_PATH), TRUE);
 			timer.stop();
 			swprintf_s(szString, 64, GetLoadStrW(IDS_STRING_OPENOK), timer.getElapsedTime());
 			//SetStatusBarText(4, szString);
@@ -75,6 +76,8 @@ BOOL TInstDlg::OpenPckFile(const wchar_t *lpszFileToOpen, BOOL isReOpen)
 
 			return TRUE;
 		} else {
+			::EnableWindow(GetDlgItem(IDC_EDIT_PCK_PATH), FALSE);
+			SetDlgItemTextW(IDC_EDIT_PCK_PATH, L"");
 			//SetStatusBarText(4, GetLoadStr(IDS_STRING_PROCESS_ERROR));
 			SetStatusBarInfo(GetLoadStrW(IDS_STRING_PROCESS_ERROR));
 			pck_close();
@@ -143,6 +146,7 @@ VOID TInstDlg::SearchPckFiles()
 
 	//Clear browsing history
 	*m_FolderBrowsed = 0;
+	SetDlgItemTextW(IDC_EDIT_PCK_PATH, L"\\");
 
 	::SendMessage(hList, WM_SETREDRAW, FALSE, 0);
 
@@ -165,6 +169,8 @@ VOID TInstDlg::ShowPckFiles(const PCK_UNIFIED_FILE_ENTRY*	lpNodeToShow)
 	}
 
 	m_currentNodeOnShow = lpNodeToShow;
+	pck_getNodeRelativePath(m_FolderBrowsed, lpNodeToShow);
+	UpdatePathEdit();
 
 	ListView_DeleteAllItems(hList);
 
@@ -174,4 +180,104 @@ VOID TInstDlg::ShowPckFiles(const PCK_UNIFIED_FILE_ENTRY*	lpNodeToShow)
 
 	::SendMessage(hList, WM_SETREDRAW, TRUE, 0);
 
+}
+
+void TInstDlg::UpdatePathEdit()
+{
+	if (*m_FolderBrowsed) {
+		std::wstring currentPath = L"\\";
+		currentPath += m_FolderBrowsed;
+		SetDlgItemTextW(IDC_EDIT_PCK_PATH,
+			currentPath.size() < MAX_PATH ? currentPath.c_str() : m_FolderBrowsed);
+	} else {
+		SetDlgItemTextW(IDC_EDIT_PCK_PATH, L"\\");
+	}
+}
+
+void TInstDlg::NavigateToPath()
+{
+	if (!pck_IsValidPck() || pck_isThreadWorking())
+		return;
+
+	wchar_t input[MAX_PATH] = {};
+	GetDlgItemTextW(IDC_EDIT_PCK_PATH, input, MAX_PATH);
+
+	std::wstring enteredPath(input);
+	for (wchar_t& ch : enteredPath) {
+		if (L'/' == ch)
+			ch = L'\\';
+	}
+
+	std::vector<std::wstring> pathParts;
+	auto appendPathParts = [&pathParts](const std::wstring& path) {
+		size_t start = 0;
+		while (start < path.size()) {
+			while (start < path.size() && L'\\' == path[start])
+				++start;
+			size_t end = path.find(L'\\', start);
+			if (std::wstring::npos == end)
+				end = path.size();
+
+			if (end > start) {
+				std::wstring part = path.substr(start, end - start);
+				if (L".." == part) {
+					if (!pathParts.empty())
+						pathParts.pop_back();
+				} else if (L"." != part) {
+					pathParts.push_back(part);
+				}
+			}
+			start = end + 1;
+		}
+	};
+
+	bool pathTooLong = false;
+	auto findFolder = [&](bool includeCurrentPath) -> const PCK_UNIFIED_FILE_ENTRY* {
+		pathParts.clear();
+		if (includeCurrentPath)
+			appendPathParts(m_FolderBrowsed);
+		appendPathParts(enteredPath);
+
+		std::wstring normalizedPath;
+		for (const std::wstring& part : pathParts) {
+			if (!normalizedPath.empty())
+				normalizedPath += L'\\';
+			normalizedPath += part;
+		}
+		if (!normalizedPath.empty())
+			normalizedPath += L'\\';
+
+		if (normalizedPath.size() >= MAX_PATH) {
+			pathTooLong = true;
+			return nullptr;
+		}
+
+		wchar_t path[MAX_PATH] = {};
+		wcscpy_s(path, normalizedPath.c_str());
+		const PCK_UNIFIED_FILE_ENTRY* entry = pck_getFileEntryByPath(path);
+		return entry && (PCK_ENTRY_TYPE_FOLDER & entry->entryType) ? entry : nullptr;
+	};
+
+	const bool isRooted = !enteredPath.empty() && L'\\' == enteredPath.front();
+	const size_t firstSeparator = enteredPath.find(L'\\');
+	const std::wstring firstPart = enteredPath.substr(0, firstSeparator);
+	const bool isRelativeTraversal = L"." == firstPart || L".." == firstPart;
+	const bool hasMultipleParts = std::wstring::npos != firstSeparator;
+
+	const PCK_UNIFIED_FILE_ENTRY* entry = nullptr;
+	if (isRooted || (hasMultipleParts && !isRelativeTraversal)) {
+		entry = findFolder(false);
+		if (nullptr == entry && !isRooted)
+			entry = findFolder(true);
+	} else {
+		entry = findFolder(true);
+	}
+
+	if (nullptr == entry) {
+		UpdatePathEdit();
+		SetStatusBarInfo(pathTooLong ? L"Path is too long" : L"Folder not found");
+		return;
+	}
+
+	ShowPckFiles(entry);
 }

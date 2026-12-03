@@ -36,6 +36,26 @@
 inline LONG RecurseDeleteKey(HKEY hRegKey, LPCTSTR lpszKey);
 inline void CreateAndSetDefaultValue(LPCTSTR pszValueName, LPCTSTR pszValue);
 
+namespace
+{
+	using AddVersionAlgorithmIdByKeysFunction = int (*)(int, int, const wchar_t*, int, int, int, int);
+
+	AddVersionAlgorithmIdByKeysFunction GetAddVersionAlgorithmIdByKeysFunction()
+	{
+#ifdef _WIN64
+		const wchar_t* pckDllName = L"pckdll_x64.dll";
+#else
+		const wchar_t* pckDllName = L"pckdll.dll";
+#endif
+		HMODULE pckDll = GetModuleHandleW(pckDllName);
+		if (nullptr == pckDll)
+			return nullptr;
+
+		return reinterpret_cast<AddVersionAlgorithmIdByKeysFunction>(
+			GetProcAddress(pckDll, "pck_addVersionAlgorithmIdByKeys"));
+	}
+}
+
 void TInstDlg::UnpackAllFiles()
 {
 	if(pck_IsValidPck()) {
@@ -104,7 +124,6 @@ void TInstDlg::DbClickListView(const int itemIndex)
 	if (PCK_ENTRY_TYPE_FOLDER == (PCK_ENTRY_TYPE_FOLDER & entry_type)) {
 
 		ShowPckFiles(lpFileEntry);
-		pck_getNodeRelativePath(m_FolderBrowsed, lpFileEntry);
 
 	}
 	else {
@@ -444,6 +463,9 @@ void TInstDlg::CheckAndCreatePckIni()
 
 	if(!std::filesystem::exists(filename))
 	{
+		if (nullptr == GetAddVersionAlgorithmIdByKeysFunction())
+			return;
+
 		mINI::INIFile file("pck.ini");
 
 		mINI::INIStructure ini;
@@ -479,6 +501,17 @@ std::vector<TInstDlg::PckKey> TInstDlg::ReadPckIni() {
 	mINI::INIStructure ini;
 	file.read(ini);
 
+	const auto addVersionAlgorithmIdByKeys = GetAddVersionAlgorithmIdByKeysFunction();
+	if (nullptr == addVersionAlgorithmIdByKeys) {
+		if (ini.has("pck_key_0")) {
+			MessageBoxW(
+				L"The selected PCK DLL does not support custom-key registration from pck.ini. Its built-in formats remain available.",
+				L"Custom PCK keys",
+				MB_OK | MB_ICONWARNING);
+		}
+		return pckKeys;
+	}
+
 	int keyIndex = 0;
 	while (true) {
 		std::string section = "pck_key_" + std::to_string(keyIndex);
@@ -499,7 +532,7 @@ std::vector<TInstDlg::PckKey> TInstDlg::ReadPckIni() {
 			const wchar_t* wideCStr = wideString;
 			const int KEY_1 = pckKey.KEY_1;
 			const int KEY_2 = pckKey.KEY_2;
-			pck_addVersionAlgorithmIdByKeys(AlgorithmId, Version, wideCStr, 0, 0, KEY_1, KEY_2);
+			addVersionAlgorithmIdByKeys(AlgorithmId, Version, wideCStr, 0, 0, KEY_1, KEY_2);
 		}
 		else {
 			break;

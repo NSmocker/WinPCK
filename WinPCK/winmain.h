@@ -95,6 +95,8 @@ private:
 	BOOL OpenPckFile(const wchar_t *lpszFileToOpen = L"", BOOL isReOpen = FALSE);
 	VOID SearchPckFiles();
 	VOID ShowPckFiles(const PCK_UNIFIED_FILE_ENTRY* lpNodeToShow);
+	void NavigateToPath();
+	void UpdatePathEdit();
 
 #pragma region guilated.cpp
 private:

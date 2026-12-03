@@ -30,6 +30,9 @@ void TInstDlg::MenuClose()
 
 	ListView_DeleteAllItems(GetDlgItem(IDC_LIST));
 	pck_close();
+	*m_FolderBrowsed = 0;
+	SetDlgItemTextW(IDC_EDIT_PCK_PATH, L"");
+	::EnableWindow(GetDlgItem(IDC_EDIT_PCK_PATH), FALSE);
 }
 
 void TInstDlg::MenuInfo()
